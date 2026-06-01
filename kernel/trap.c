@@ -68,9 +68,20 @@ usertrap(void)
     syscall();
   } else if((which_dev = devintr()) != 0){
     // ok
-  } else if((r_scause() == 15 || r_scause() == 13) &&
-            vmfault(p->pagetable, r_stval(), (r_scause() == 13)? 1 : 0) != 0) {
-    // page fault on lazily-allocated page
+  } else if(r_scause() == 13 || r_scause() == 15){
+    // page fault: try lazy sbrk fill-in first, then lazy mmap fill-in.
+    // The two paths are disjoint: vmfault() only handles va < p->sz,
+    // mmapfault() only handles addresses inside an mmap VMA.
+    uint64 stval = r_stval();
+    if(vmfault(p->pagetable, stval, (r_scause() == 13) ? 1 : 0) != 0){
+      // lazily-allocated heap page handled
+    } else if(mmapfault(stval) == 0){
+      // mmap lazy fault handled
+    } else {
+      printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
+      printf("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());
+      setkilled(p);
+    }
   } else {
     printf("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
     printf("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());

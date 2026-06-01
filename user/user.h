@@ -24,6 +24,8 @@ int getpid(void);
 char* sys_sbrk(int,int);
 int pause(int);
 int uptime(void);
+char* mmap(int len, int prot, int flags, int fd, int offset);
+int   munmap(void *addr, int len);
 
 // ulib.c
 int stat(const char*, struct stat*);
